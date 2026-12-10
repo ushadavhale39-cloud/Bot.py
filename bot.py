@@ -1,8 +1,27 @@
 # -*- coding: utf-8 -*-
-import telebot
 import subprocess
-import os
 import sys
+import os
+
+# --- Auto-Install Required Libraries on Startup ---
+def install_required_packages():
+    required = {
+        'telebot': 'pyTelegramBotAPI',
+        'psutil': 'psutil',
+        'requests': 'requests',
+        'flask': 'Flask'
+    }
+    for module_name, package_name in required.items():
+        try:
+            __import__(module_name)
+        except ImportError:
+            print(f"Installing missing package: {package_name}...")
+            subprocess.check_call([sys.executable, "-m", "pip", "install", package_name])
+
+install_required_packages()
+# --------------------------------------------------
+
+import telebot
 
 os.environ["PYTHONIOENCODING"] = "utf-8"
 
@@ -57,7 +76,7 @@ TOKEN = "9126487861:AAEYXF-lNZVikY2CCm1CFX9c54_Vhi6_l4c" #bot token dalo yeha
 OWNER_ID = 8259869459 #yha tumhra chat id dalo
 ADMIN_ID = 8259869459 #yeha koi admin ya tumhara chat id dalo
 YOUR_USERNAME = '@obito_mod' #yeha tumhra username dala
-UPDATE_CHANNEL = '@obito_mod' #yeha chnl link dalo''
+UPDATE_CHANNEL = '@obito_mod' #yeha chnl link dalo
 
 # Folder setup - using absolute paths
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
@@ -87,7 +106,6 @@ admin_ids = {ADMIN_ID, OWNER_ID}
 bot_locked = False
 file_db = {}
 
-# 👉 YAHAN ADD KARO
 banned_users = set()
 banned_usernames = set()
 
@@ -134,7 +152,7 @@ COMMAND_BUTTONS_LAYOUT_USER_SPEC = [
     ["📢 Updates Channel"],
     ["📤 Upload File", "📂 Check Files"],
     ["⚡ Bot Speed", "📊 Statistics"],
-    ["📤 Send Command", "📞 Contact Owner"]  # Added Send Command
+    ["📤 Send Command", "📞 Contact Owner"]
 ]
 ADMIN_COMMAND_BUTTONS_LAYOUT_USER_SPEC = [
     ["📢 Updates Channel"],
@@ -142,7 +160,7 @@ ADMIN_COMMAND_BUTTONS_LAYOUT_USER_SPEC = [
     ["⚡ Bot Speed", "📊 Statistics"],
     ["💳 Subscriptions", "📢 Broadcast"],
     ["🔒 Lock Bot", "🟢 Running All Code"],
-    ["📤 Send Command", "👑 Admin Panel"],  # Added Send Command
+    ["📤 Send Command", "👑 Admin Panel"],
     ["📞 Contact Owner"]
 ]
 
@@ -212,11 +230,8 @@ load_data()
 # --- End Database Setup ---
 
 # --- Malware Detection Functions ---
-# Replace the magic import and is_suspicious_file function
-
 def get_file_type(file_content):
     """Determine file type using magic numbers and mimetypes"""
-    # Common file signatures
     signatures = {
         b'\x7fELF': 'application/x-executable',
         b'MZ': 'application/x-dosexec',
@@ -230,7 +245,6 @@ def get_file_type(file_content):
         if file_content.startswith(signature):
             return mime_type
     
-    # Fallback to extension-based detection or return unknown
     return 'application/octet-stream'
 
 def is_suspicious_file(file_content, file_name):
@@ -240,7 +254,6 @@ def is_suspicious_file(file_content, file_name):
     """
     file_lower = file_name.lower()
     
-    # Check file extensions first (same as before)
     suspicious_extensions = ['.exe', '.dll', '.bat', '.cmd', '.scr', '.com', '.pif', '.application', '.gadget',
                             '.msi', '.msp', '.com', '.scr', '.hta', '.cpl', '.msc', '.jar', '.bin', '.deb', '.rpm',
                             '.apk', '.app', '.dmg', '.iso', '.img']
@@ -248,12 +261,10 @@ def is_suspicious_file(file_content, file_name):
     if any(file_lower.endswith(ext) for ext in suspicious_extensions):
         return True, f"Suspicious file extension: {file_name}"
     
-    # Check for malware signatures in file content
     for signature in MALWARE_SIGNATURES:
         if file_content.startswith(signature):
             return True, f"Malware signature detected: {signature}"
     
-    # Check for encrypted file indicators
     sample_size = min(len(file_content), 4096)
     file_sample = file_content[:sample_size]
     
@@ -261,13 +272,11 @@ def is_suspicious_file(file_content, file_name):
         if indicator in file_sample:
             return True, f"Encrypted file indicator: {indicator.decode('utf-8', errors='ignore')}"
     
-    # Check for suspicious keywords in first 8KB
     sample_text = file_sample.decode('utf-8', errors='ignore').lower()
     for keyword in SUSPICIOUS_KEYWORDS:
         if keyword.decode('utf-8').lower() in sample_text:
             return True, f"Suspicious keyword found: {keyword.decode('utf-8')}"
     
-    # Check file type using our custom function instead of magic
     try:
         file_type = get_file_type(file_sample)
         if file_type in ['application/x-dosexec', 'application/x-executable', 'application/x-mach-binary']:
@@ -424,13 +433,11 @@ def kill_process_tree(process_info):
 # --- Automatic Package Installation & Script Running ---
 
 def attempt_install_pip(module_name, message):
-
     package_name = TELEGRAM_MODULES.get(
         module_name.lower(),
         module_name
     )
 
-    # PIL fix
     if module_name.lower() == "pil":
         package_name = "pillow"
 
@@ -441,7 +448,6 @@ def attempt_install_pip(module_name, message):
         return False
 
     try:
-
         bot.reply_to(
             message,
             f"🐍 Module `{module_name}` not found. Installing `{package_name}`...",
@@ -469,60 +475,45 @@ def attempt_install_pip(module_name, message):
         )
 
         if result.returncode == 0:
-
             logger.info(
                 f"Installed {package_name}. Output:\n{result.stdout}"
             )
-
             bot.reply_to(
                 message,
                 f"✅ Package `{package_name}` (for `{module_name}`) installed.",
                 parse_mode='Markdown'
             )
-
             return True
-
         else:
-
             error_msg = (
                 f"❌ Failed to install `{package_name}` "
                 f"for `{module_name}`.\n"
                 f"Log:\n```\n"
                 f"{result.stderr or result.stdout}\n```"
             )
-
             logger.error(error_msg)
-
             if len(error_msg) > 4000:
                 error_msg = (
                     error_msg[:4000] +
                     "\n... (Log truncated)"
                 )
-
             bot.reply_to(
                 message,
                 error_msg,
                 parse_mode='Markdown'
             )
-
             return False
 
     except Exception as e:
-
         error_msg = (
             f"❌ Error installing `{package_name}`: {str(e)}"
         )
-
         logger.error(error_msg, exc_info=True)
-
         bot.reply_to(message, error_msg)
-
         return False
 
 def attempt_install_npm(module_name, user_folder, message):
-
     try:
-
         bot.reply_to(
             message,
             f"🟠 Node package `{module_name}` not found. Installing locally...",
@@ -550,72 +541,54 @@ def attempt_install_npm(module_name, user_folder, message):
         )
 
         if result.returncode == 0:
-
             logger.info(
                 f"Installed {module_name}. Output:\n{result.stdout}"
             )
-
             bot.reply_to(
                 message,
                 f"✅ Node package `{module_name}` installed locally.",
                 parse_mode='Markdown'
             )
-
             return True
-
         else:
-
             error_msg = (
                 f"❌ Failed to install Node package `{module_name}`.\n"
                 f"Log:\n```\n"
                 f"{result.stderr or result.stdout}\n```"
             )
-
             logger.error(error_msg)
-
             if len(error_msg) > 4000:
                 error_msg = (
                     error_msg[:4000] +
                     "\n... (Log truncated)"
                 )
-
             bot.reply_to(
                 message,
                 error_msg,
                 parse_mode='Markdown'
             )
-
             return False
 
     except FileNotFoundError:
-
         error_msg = (
             "❌ Error: 'npm' not found. "
             "Ensure Node.js/npm are installed and in PATH."
         )
-
         logger.error(error_msg)
-
         bot.reply_to(message, error_msg)
-
         return False
 
     except Exception as e:
-
         error_msg = (
             f"❌ Error installing Node package "
             f"`{module_name}`: {str(e)}"
         )
-
         logger.error(error_msg, exc_info=True)
-
         bot.reply_to(message, error_msg)
-
         return False
 
 def run_script(script_path, script_owner_id, user_folder, file_name, message_obj_for_reply, attempt=1):
     """Run Python script safely with UTF-8 support"""
-
     max_attempts = 2
 
     if attempt > max_attempts:
@@ -633,40 +606,28 @@ def run_script(script_path, script_owner_id, user_folder, file_name, message_obj
     )
 
     try:
-        # ================= FILE EXISTS CHECK =================
-
         if not os.path.exists(script_path):
-
             bot.reply_to(
                 message_obj_for_reply,
                 f"❌ Script '{file_name}' not found!"
             )
-
             logger.error(f"Script not found: {script_path}")
-
             if script_owner_id in user_files:
                 user_files[script_owner_id] = [
                     f for f in user_files.get(script_owner_id, [])
                     if f[0] != file_name
                 ]
-
             remove_user_file_db(script_owner_id, file_name)
             return
 
-        # ================= PRE CHECK =================
-
         if attempt == 1:
-
             check_command = [sys.executable, script_path]
-
             logger.info(
                 f"Running Python pre-check: {' '.join(check_command)}"
             )
-
             check_proc = None
 
             try:
-
                 check_proc = subprocess.Popen(
                     check_command,
                     cwd=user_folder,
@@ -682,7 +643,6 @@ def run_script(script_path, script_owner_id, user_folder, file_name, message_obj
                 )
 
                 stdout, stderr = check_proc.communicate(timeout=5)
-
                 return_code = check_proc.returncode
 
                 logger.info(
@@ -690,19 +650,14 @@ def run_script(script_path, script_owner_id, user_folder, file_name, message_obj
                     f"STDERR: {stderr[:200]}"
                 )
 
-                # ================= MODULE CHECK =================
-
                 if return_code != 0 and stderr:
-
                     match_py = re.search(
                         r"ModuleNotFoundError: No module named '(.+?)'",
                         stderr
                     )
 
                     if match_py:
-
                         module_name = match_py.group(1).strip()
-
                         logger.info(
                             f"Detected missing Python module: {module_name}"
                         )
@@ -711,14 +666,11 @@ def run_script(script_path, script_owner_id, user_folder, file_name, message_obj
                             module_name,
                             message_obj_for_reply
                         ):
-
                             bot.reply_to(
                                 message_obj_for_reply,
                                 f"🔄 Retrying '{file_name}'..."
                             )
-
                             time.sleep(2)
-
                             threading.Thread(
                                 target=run_script,
                                 args=(
@@ -730,79 +682,58 @@ def run_script(script_path, script_owner_id, user_folder, file_name, message_obj
                                     attempt + 1
                                 )
                             ).start()
-
                             return
-
                         else:
-
                             bot.reply_to(
                                 message_obj_for_reply,
                                 f"❌ Install failed for '{module_name}'"
                             )
-
                             return
-
                     else:
-
                         error_summary = stderr[:500]
-
                         bot.reply_to(
                             message_obj_for_reply,
                             f"❌ Error in script pre-check:\n```{error_summary}```",
                             parse_mode='Markdown'
                         )
-
                         return
 
             except subprocess.TimeoutExpired:
-
                 logger.info(
                     "Pre-check timeout -> imports likely OK"
                 )
-
                 if check_proc and check_proc.poll() is None:
                     check_proc.kill()
                     check_proc.communicate()
 
             except FileNotFoundError:
-
                 logger.error(
                     f"Python interpreter not found: {sys.executable}"
                 )
-
                 bot.reply_to(
                     message_obj_for_reply,
                     f"❌ Python interpreter not found."
                 )
-
                 return
 
             except Exception as e:
-
                 logger.error(
                     f"Pre-check error: {e}",
                     exc_info=True
                 )
-
                 bot.reply_to(
                     message_obj_for_reply,
                     f"❌ Pre-check error:\n{e}"
                 )
-
                 return
 
             finally:
-
                 if check_proc and check_proc.poll() is None:
-
                     logger.warning(
                         f"Killing stuck pre-check process {check_proc.pid}"
                     )
-
                     check_proc.kill()
                     check_proc.communicate()
-
-        # ================= START LONG RUN =================
 
         logger.info(
             f"Starting long-running Python process for {script_key}"
@@ -817,61 +748,45 @@ def run_script(script_path, script_owner_id, user_folder, file_name, message_obj
         process = None
 
         try:
-
             log_file = open(
                 log_file_path,
                 'w',
                 encoding='utf-8',
                 errors='replace'
             )
-
         except Exception as e:
-
             logger.error(
                 f"Failed to open log file: {e}",
                 exc_info=True
             )
-
             bot.reply_to(
                 message_obj_for_reply,
                 f"❌ Failed to open log file:\n{e}"
             )
-
             return
 
         try:
-
             startupinfo = None
             creationflags = 0
 
             if os.name == 'nt':
-
                 startupinfo = subprocess.STARTUPINFO()
-
                 startupinfo.dwFlags |= (
                     subprocess.STARTF_USESHOWWINDOW
                 )
-
                 startupinfo.wShowWindow = subprocess.SW_HIDE
 
             process = subprocess.Popen(
                 [sys.executable, script_path],
-
                 cwd=user_folder,
-
                 stdout=log_file,
                 stderr=log_file,
-
                 stdin=subprocess.PIPE,
-
                 startupinfo=startupinfo,
                 creationflags=creationflags,
-
                 text=True,
-
                 encoding='utf-8',
                 errors='replace',
-
                 env={
                     **os.environ,
                     "PYTHONIOENCODING": "utf-8"
@@ -902,71 +817,55 @@ def run_script(script_path, script_owner_id, user_folder, file_name, message_obj
             )
 
         except FileNotFoundError:
-
             logger.error(
                 f"Python interpreter not found for long run"
             )
-
             bot.reply_to(
                 message_obj_for_reply,
                 "❌ Python interpreter not found."
             )
-
             if log_file and not log_file.closed:
                 log_file.close()
-
             if script_key in bot_scripts:
                 del bot_scripts[script_key]
 
         except Exception as e:
-
             if log_file and not log_file.closed:
                 log_file.close()
-
             logger.error(
                 f"Error starting script: {e}",
                 exc_info=True
             )
-
             bot.reply_to(
                 message_obj_for_reply,
                 f"❌ Failed to start script:\n{e}"
             )
-
             if process and process.poll() is None:
-
                 kill_process_tree({
                     'process': process,
                     'log_file': log_file,
                     'script_key': script_key
                 })
-
             if script_key in bot_scripts:
                 del bot_scripts[script_key]
 
     except Exception as e:
-
         logger.error(
             f"Unexpected run_script error: {e}",
             exc_info=True
         )
-
         bot.reply_to(
             message_obj_for_reply,
             f"❌ Unexpected error:\n{e}"
         )
-
         if script_key in bot_scripts:
-
             kill_process_tree(
                 bot_scripts[script_key]
             )
-
             del bot_scripts[script_key]
 
 def run_js_script(script_path, script_owner_id, user_folder, file_name, message_obj_for_reply, attempt=1):
     """Run JS script safely with UTF-8 support"""
-
     max_attempts = 2
 
     if attempt > max_attempts:
@@ -984,42 +883,28 @@ def run_js_script(script_path, script_owner_id, user_folder, file_name, message_
     )
 
     try:
-
-        # ================= FILE EXISTS CHECK =================
-
         if not os.path.exists(script_path):
-
             bot.reply_to(
                 message_obj_for_reply,
                 f"❌ Script '{file_name}' not found!"
             )
-
             logger.error(f"JS Script not found: {script_path}")
-
             if script_owner_id in user_files:
                 user_files[script_owner_id] = [
                     f for f in user_files.get(script_owner_id, [])
                     if f[0] != file_name
                 ]
-
             remove_user_file_db(script_owner_id, file_name)
-
             return
 
-        # ================= PRE CHECK =================
-
         if attempt == 1:
-
             check_command = ['node', script_path]
-
             logger.info(
                 f"Running JS pre-check: {' '.join(check_command)}"
             )
-
             check_proc = None
 
             try:
-
                 check_proc = subprocess.Popen(
                     check_command,
                     cwd=user_folder,
@@ -1035,7 +920,6 @@ def run_js_script(script_path, script_owner_id, user_folder, file_name, message_
                 )
 
                 stdout, stderr = check_proc.communicate(timeout=5)
-
                 return_code = check_proc.returncode
 
                 logger.info(
@@ -1043,39 +927,28 @@ def run_js_script(script_path, script_owner_id, user_folder, file_name, message_
                     f"STDERR: {stderr[:200]}"
                 )
 
-                # ================= MODULE CHECK =================
-
                 if return_code != 0 and stderr:
-
                     match_js = re.search(
                         r"Cannot find module '(.+?)'",
                         stderr
                     )
 
                     if match_js:
-
                         module_name = match_js.group(1).strip()
-
-                        # Skip relative paths
                         if not module_name.startswith('.') and not module_name.startswith('/'):
-
                             logger.info(
                                 f"Detected missing Node module: {module_name}"
                             )
-
                             if attempt_install_npm(
                                 module_name,
                                 user_folder,
                                 message_obj_for_reply
                             ):
-
                                 bot.reply_to(
                                     message_obj_for_reply,
                                     f"🔄 Retrying '{file_name}'..."
                                 )
-
                                 time.sleep(2)
-
                                 threading.Thread(
                                     target=run_js_script,
                                     args=(
@@ -1087,75 +960,56 @@ def run_js_script(script_path, script_owner_id, user_folder, file_name, message_
                                         attempt + 1
                                     )
                                 ).start()
-
                                 return
-
                             else:
-
                                 bot.reply_to(
                                     message_obj_for_reply,
                                     f"❌ Failed to install '{module_name}'"
                                 )
-
                                 return
 
                     error_summary = stderr[:500]
-
                     bot.reply_to(
                         message_obj_for_reply,
                         f"❌ JS Script Error:\n```{error_summary}```",
                         parse_mode='Markdown'
                     )
-
                     return
 
             except subprocess.TimeoutExpired:
-
                 logger.info(
                     "JS Pre-check timeout -> imports likely OK"
                 )
-
                 if check_proc and check_proc.poll() is None:
                     check_proc.kill()
                     check_proc.communicate()
 
             except FileNotFoundError:
-
                 logger.error("Node.js not found")
-
                 bot.reply_to(
                     message_obj_for_reply,
                     "❌ Node.js not installed."
                 )
-
                 return
 
             except Exception as e:
-
                 logger.error(
                     f"JS pre-check error: {e}",
                     exc_info=True
                 )
-
                 bot.reply_to(
                     message_obj_for_reply,
                     f"❌ JS pre-check error:\n{e}"
                 )
-
                 return
 
             finally:
-
                 if check_proc and check_proc.poll() is None:
-
                     logger.warning(
                         f"Killing stuck JS check process {check_proc.pid}"
                     )
-
                     check_proc.kill()
                     check_proc.communicate()
-
-        # ================= START LONG RUN =================
 
         logger.info(
             f"Starting long-running JS process for {script_key}"
@@ -1170,61 +1024,45 @@ def run_js_script(script_path, script_owner_id, user_folder, file_name, message_
         process = None
 
         try:
-
             log_file = open(
                 log_file_path,
                 'w',
                 encoding='utf-8',
                 errors='replace'
             )
-
         except Exception as e:
-
             logger.error(
                 f"Failed to open JS log file: {e}",
                 exc_info=True
             )
-
             bot.reply_to(
                 message_obj_for_reply,
                 f"❌ Failed to open log file:\n{e}"
             )
-
             return
 
         try:
-
             startupinfo = None
             creationflags = 0
 
             if os.name == 'nt':
-
                 startupinfo = subprocess.STARTUPINFO()
-
                 startupinfo.dwFlags |= (
                     subprocess.STARTF_USESHOWWINDOW
                 )
-
                 startupinfo.wShowWindow = subprocess.SW_HIDE
 
             process = subprocess.Popen(
                 ['node', script_path],
-
                 cwd=user_folder,
-
                 stdout=log_file,
                 stderr=log_file,
-
                 stdin=subprocess.PIPE,
-
                 startupinfo=startupinfo,
                 creationflags=creationflags,
-
                 text=True,
-
                 encoding='utf-8',
                 errors='replace',
-
                 env={
                     **os.environ,
                     "PYTHONIOENCODING": "utf-8"
@@ -1255,64 +1093,49 @@ def run_js_script(script_path, script_owner_id, user_folder, file_name, message_
             )
 
         except FileNotFoundError:
-
             logger.error("Node.js not found for long run")
-
             bot.reply_to(
                 message_obj_for_reply,
                 "❌ Node.js not installed."
             )
-
             if log_file and not log_file.closed:
                 log_file.close()
-
             if script_key in bot_scripts:
                 del bot_scripts[script_key]
 
         except Exception as e:
-
             if log_file and not log_file.closed:
                 log_file.close()
-
             logger.error(
                 f"Error starting JS script: {e}",
                 exc_info=True
             )
-
             bot.reply_to(
                 message_obj_for_reply,
                 f"❌ Failed to start JS script:\n{e}"
             )
-
             if process and process.poll() is None:
-
                 kill_process_tree({
                     'process': process,
                     'log_file': log_file,
                     'script_key': script_key
                 })
-
             if script_key in bot_scripts:
                 del bot_scripts[script_key]
 
     except Exception as e:
-
         logger.error(
             f"Unexpected run_js_script error: {e}",
             exc_info=True
         )
-
         bot.reply_to(
             message_obj_for_reply,
             f"❌ Unexpected JS error:\n{e}"
         )
-
         if script_key in bot_scripts:
-
             kill_process_tree(
                 bot_scripts[script_key]
             )
-
             del bot_scripts[script_key]
 
 # --- Map Telegram import names to actual PyPI package names ---
@@ -1509,7 +1332,7 @@ def create_main_menu_inline(user_id):
         types.InlineKeyboardButton('📤 Upload File', callback_data='upload'),
         types.InlineKeyboardButton('📂 Check Files', callback_data='check_files'),
         types.InlineKeyboardButton('⚡ Bot Speed', callback_data='speed'),
-        types.InlineKeyboardButton('📤 Send Command', callback_data='send_command'),  # Added Send Command
+        types.InlineKeyboardButton('📤 Send Command', callback_data='send_command'),
         types.InlineKeyboardButton('📞 Contact Owner', url=f'https://t.me/{YOUR_USERNAME.replace("@", "")}')
     ]
 
@@ -1528,14 +1351,14 @@ def create_main_menu_inline(user_id):
         markup.add(buttons[3], admin_buttons[0])
         markup.add(admin_buttons[1], admin_buttons[3])
         markup.add(admin_buttons[2], admin_buttons[5])
-        markup.add(buttons[4])  # Send Command
+        markup.add(buttons[4])
         markup.add(admin_buttons[4])
         markup.add(buttons[5])
     else:
         markup.add(buttons[0])
         markup.add(buttons[1], buttons[2])
         markup.add(buttons[3])
-        markup.add(buttons[4])  # Send Command
+        markup.add(buttons[4])
         markup.add(types.InlineKeyboardButton('📊 Statistics', callback_data='stats'))
         markup.add(buttons[5])
     return markup
@@ -1605,7 +1428,6 @@ def handle_zip_file(downloaded_file_content, file_name_zip, message):
     user_folder = get_user_folder(user_id)
     temp_dir = None
     
-    # Security check for ZIP files (except owner)
     if user_id != OWNER_ID:
         is_safe, reason = scan_file_for_malware(downloaded_file_content, file_name_zip, user_id)
         if not is_safe:
@@ -1619,9 +1441,7 @@ def handle_zip_file(downloaded_file_content, file_name_zip, message):
         with open(zip_path, 'wb') as new_file:
             new_file.write(downloaded_file_content)
         
-        # Open Zip to Extract
         with zipfile.ZipFile(zip_path, 'r') as zip_ref:
-            # Additional security check on content
             if user_id != OWNER_ID:
                 for member in zip_ref.infolist():
                     member_name_lower = member.filename.lower()
@@ -1630,46 +1450,35 @@ def handle_zip_file(downloaded_file_content, file_name_zip, message):
                         bot.reply_to(message, f"🚨 Security Alert: ZIP contains suspicious file: {member.filename}\nOnly owner can upload such files.")
                         return
                     
-                    # Check for path traversal
                     member_path = os.path.abspath(os.path.join(temp_dir, member.filename))
                     if not member_path.startswith(os.path.abspath(temp_dir)):
                         raise zipfile.BadZipFile(f"Zip has unsafe path: {member.filename}")
             
-            # Extract everything
             zip_ref.extractall(temp_dir)
             logger.info(f"Extracted zip to {temp_dir}")
 
-        # --- FIX: Recursively find script if not in root (ignores __MACOSX) ---
         target_dir = temp_dir
         root_files = os.listdir(target_dir)
         
-        # Check if script exists in root
         if not any(f.endswith(('.py', '.js')) for f in root_files):
-            # Recursively search for a folder containing .py or .js
             for root, dirs, files in os.walk(temp_dir):
-                # Ignore system/hidden folders like __MACOSX or .git
                 dirs[:] = [d for d in dirs if not d.startswith('.') and not d.startswith('__')]
-                
                 if any(f.endswith(('.py', '.js')) for f in files):
                     target_dir = root
                     break
         
-        # If the script is in a subdirectory, move everything up to temp_dir
         if target_dir != temp_dir:
             logger.info(f"Flattening extracted files from {target_dir} to {temp_dir}")
             for item in os.listdir(target_dir):
                 s = os.path.join(target_dir, item)
                 d = os.path.join(temp_dir, item)
-                # Overwrite if exists (shouldn't happen often in this temp context)
                 if os.path.exists(d):
                     if os.path.isdir(d): shutil.rmtree(d)
                     else: os.remove(d)
                 shutil.move(s, d)
-            # Refresh list after flattening
             extracted_items = os.listdir(temp_dir)
         else:
             extracted_items = root_files
-        # --- END FIX ---
 
         py_files = [f for f in extracted_items if f.endswith('.py')]
         js_files = [f for f in extracted_items if f.endswith('.js')]
@@ -1729,7 +1538,7 @@ def handle_zip_file(downloaded_file_content, file_name_zip, message):
         logger.info(f"Moving extracted files from {temp_dir} to {user_folder}")
         moved_count = 0
         for item_name in os.listdir(temp_dir):
-            if item_name == file_name_zip: continue # Don't move the zip file itself if it's there
+            if item_name == file_name_zip: continue
             src_path = os.path.join(temp_dir, item_name)
             dest_path = os.path.join(user_folder, item_name)
             if os.path.isdir(dest_path): shutil.rmtree(dest_path)
@@ -1757,6 +1566,7 @@ def handle_zip_file(downloaded_file_content, file_name_zip, message):
         if temp_dir and os.path.exists(temp_dir):
             try: shutil.rmtree(temp_dir); logger.info(f"Cleaned temp dir: {temp_dir}")
             except Exception as e: logger.error(f"Failed to clean temp dir {temp_dir}: {e}", exc_info=True)
+
 def handle_js_file(file_path, script_owner_id, user_folder, file_name, message):
     try:
         save_user_file(script_owner_id, file_name, 'js')
@@ -1775,20 +1585,14 @@ def handle_py_file(file_path, script_owner_id, user_folder, file_name, message):
 
 # --- Send Command and Enhanced Logs Functions ---
 def _logic_send_command(message):
-    """Handle send command functionality"""
     user_id = message.from_user.id
     if bot_locked and user_id not in admin_ids:
         bot.reply_to(message, "⚠️ Bot locked by admin.")
         return
-        
     bot.reply_to(message, "📤 Send Command Options:", reply_markup=create_send_command_menu())
 
 def send_to_process_init(message):
-    """Initialize process for sending command to a running script"""
     user_id = message.from_user.id
-    chat_id = message.chat.id
-    
-    # Get user's running processes
     user_running_scripts = []
     for script_key, script_info in bot_scripts.items():
         script_owner_id = script_info['script_owner_id']
@@ -1808,10 +1612,6 @@ def send_to_process_init(message):
     bot.reply_to(message, "📝 Select a running script to send command to:", reply_markup=markup)
 
 def process_send_command(message, script_key):
-    """Process the actual command to send to the script"""
-    user_id = message.from_user.id
-    chat_id = message.chat.id
-    
     if script_key not in bot_scripts:
         bot.reply_to(message, "❌ Script no longer running.")
         return
@@ -1822,12 +1622,10 @@ def process_send_command(message, script_key):
     try:
         process = script_info['process']
         if process and process.poll() is None:
-            # Send command to process stdin
             process.stdin.write(command_text + '\n')
             process.stdin.flush()
             bot.reply_to(message, f"✅ Command sent to `{script_info['file_name']}`:\n`{command_text}`", parse_mode='Markdown')
             
-            # Wait a bit and check if process is still running
             time.sleep(1)
             if process.poll() is not None:
                 bot.reply_to(message, f"⚠️ Script `{script_info['file_name']}` stopped after receiving command.")
@@ -1838,13 +1636,8 @@ def process_send_command(message, script_key):
         bot.reply_to(message, f"❌ Error sending command: {str(e)}")
 
 def view_all_logs(message):
-    """Show all available logs for user"""
     user_id = message.from_user.id
-    chat_id = message.chat.id
-    
     user_logs = []
-    
-    # Get user's folder and all log files
     user_folder = get_user_folder(user_id)
     if os.path.exists(user_folder):
         for file in os.listdir(user_folder):
@@ -1867,21 +1660,18 @@ def view_all_logs(message):
     bot.reply_to(message, "📜 Available Log Files:", reply_markup=markup)
 
 def send_log_file(message, log_path, log_filename):
-    """Send log file as document"""
     try:
         file_size = os.path.getsize(log_path)
-        if file_size > 50 * 1024 * 1024:  # 50MB limit
+        if file_size > 50 * 1024 * 1024:
             bot.reply_to(message, f"❌ Log file too large ({file_size/1024/1024:.1f} MB). Maximum 50MB.")
             return
-        
         with open(log_path, 'rb') as log_file:
             bot.send_document(message.chat.id, log_file, caption=f"📜 {log_filename}")
-            
     except Exception as e:
         logger.error(f"Error sending log file {log_path}: {e}")
         bot.reply_to(message, f"❌ Error sending log file: {str(e)}")
 
-# --- Logic Functions (called by commands and text handlers) ---
+# --- Logic Functions ---
 def _logic_send_welcome(message):
     user_id = message.from_user.id
     chat_id = message.chat.id
@@ -2092,17 +1882,6 @@ def _logic_run_all_scripts(message_or_call):
         attempted_users += 1
         logger.info(f"Processing scripts for user {target_user_id}...")
         user_folder = get_user_folder(target_user_id)
-def is_user_joined_all(user_id):
-    """Check if user joined all required channels"""
-    try:
-        for ch in FORCE_JOIN_CHANNELS:
-            member = bot.get_chat_member(ch, user_id)
-            if member.status not in ['member', 'administrator', 'creator']:
-                return False
-        return True
-    except Exception as e:
-        logger.warning(f"Force join check error for {user_id}: {e}")
-        return False
 
         for file_name, file_type in files_for_user:
             if not is_bot_running(target_user_id, file_name):
@@ -2154,7 +1933,7 @@ BUTTON_TEXT_TO_LOGIC = {
     "📤 Upload File": _logic_upload_file,
     "📂 Check Files": _logic_check_files,
     "⚡ Bot Speed": _logic_bot_speed,
-    "📤 Send Command": _logic_send_command,  # Added Send Command
+    "📤 Send Command": _logic_send_command,
     "📞 Contact Owner": _logic_contact_owner,
     "📊 Statistics": _logic_statistics,
     "💳 Subscriptions": _logic_subscriptions_panel,
@@ -2178,7 +1957,7 @@ def command_upload_file(message): _logic_upload_file(message)
 def command_check_files(message): _logic_check_files(message)
 @bot.message_handler(commands=['botspeed'])
 def command_bot_speed(message): _logic_bot_speed(message)
-@bot.message_handler(commands=['sendcommand'])  # Added Send Command
+@bot.message_handler(commands=['sendcommand'])
 def command_send_command(message): _logic_send_command(message)
 @bot.message_handler(commands=['contactowner'])
 def command_contact_owner(message): _logic_contact_owner(message)
@@ -2241,7 +2020,6 @@ def handle_file_upload_doc(message):
         file_info_tg_doc = bot.get_file(doc.file_id)
         downloaded_file_content = bot.download_file(file_info_tg_doc.file_path)
         
-        # Malware scan (except for owner)
         if user_id != OWNER_ID:
             is_safe, reason = scan_file_for_malware(downloaded_file_content, file_name, user_id)
             if not is_safe:
@@ -2292,13 +2070,11 @@ def handle_callbacks(call):
         elif data == 'back_to_main': back_to_main_callback(call)
         elif data.startswith('confirm_broadcast_'): handle_confirm_broadcast(call)
         elif data == 'cancel_broadcast': handle_cancel_broadcast(call)
-        # --- New Send Command Callbacks ---
         elif data == 'send_command': send_command_callback(call)
         elif data == 'send_to_process': send_to_process_callback(call)
         elif data.startswith('sendcmd_select_'): sendcmd_select_callback(call)
         elif data == 'view_all_logs': view_all_logs_callback(call)
         elif data.startswith('viewlog_'): viewlog_callback(call)
-        # --- Admin Callbacks ---
         elif data == 'subscription': admin_required_callback(call, subscription_management_callback)
         elif data == 'stats': stats_callback(call)
         elif data == 'lock_bot': admin_required_callback(call, lock_bot_callback)
@@ -2332,7 +2108,7 @@ def owner_required_callback(call, func_to_run):
         return
     func_to_run(call)
 
-# --- New Send Command Callback Functions ---
+# --- Send Command Callback Functions ---
 def send_command_callback(call):
     bot.answer_callback_query(call.id)
     try:
@@ -2384,8 +2160,6 @@ def viewlog_callback(call):
     except Exception as e:
         logger.error(f"Error in viewlog_callback: {e}")
         bot.answer_callback_query(call.id, "Error viewing log.")
-
-# ... (rest of the existing callback functions remain the same)
 
 def upload_callback(call):
     user_id = call.from_user.id
@@ -3027,7 +2801,7 @@ def process_add_subscription_details(message):
     if admin_id_check not in admin_ids: bot.reply_to(message, "⚠️ Not authorized."); return
     if message.text.lower() == '/cancel': bot.reply_to(message, "Sub add cancelled."); return
     try:
-        parts = message.text.split();
+        parts = message.text.split()
         if len(parts) != 2: raise ValueError("Incorrect format")
         sub_user_id = int(parts[0].strip()); days = int(parts[1].strip())
         if sub_user_id <= 0 or days <= 0: raise ValueError("User ID/days must be positive")
