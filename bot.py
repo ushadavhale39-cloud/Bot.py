@@ -72,7 +72,7 @@ def keep_alive():
 # --- End Flask Keep Alive ---
 
 # --- Configuration ---
-TOKEN = "9126487861:AAEYXF-lNZVikY2CCm1CFX9c54_Vhi6_l4c" #bot token dalo yeha
+TOKEN = "8875609943:AAHWomUjSwjHfbGBJbRh3s-GrrEIpdL2tvY" #bot token dalo yeha
 OWNER_ID = 8259869459 #yha tumhra chat id dalo
 ADMIN_ID = 8259869459 #yeha koi admin ya tumhara chat id dalo
 YOUR_USERNAME = '@obito_mod' #yeha tumhra username dala
